@@ -56,7 +56,7 @@ export function rows_new(parent, opts) {
 		for (let i = 0; i < count; i++) {
 			let spec = row_of(items[i], i);
 
-			spec.h ??= spec.stacked ? row_stacked_height(spec.value, h)
+			spec.h ??= spec.stacked ? row_stacked_height(spec.value, h, parent)
 						: h;
 
 			push(specs, spec);

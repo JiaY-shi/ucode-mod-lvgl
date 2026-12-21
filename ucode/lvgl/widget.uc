@@ -1,8 +1,7 @@
 'use strict';
 
 import * as lv from 'lv';
-import { FONT_TNUM_12, FONT_TNUM_10, FONT_REG_15, FONT_REG_11, FONT_REG_13,
-	 IMAGE_CHEVRON, IMAGE_EYE, IMAGE_EYE_OFF } from 'lvgl.assets';
+import { IMAGE_CHEVRON, IMAGE_EYE, IMAGE_EYE_OFF } from 'lvgl.assets';
 import { layout } from 'lvgl.board';
 import { C_SCREEN, C_SURFACE, C_RULE, C_TXT, C_ACTION, CARD_X, CARD_W,
 	 CARD_PAD, CARD_RADIUS, SEP_H, C_TXT_DIM, C_RAISED, C_IDLE, C_DOWN,
@@ -254,28 +253,30 @@ export function scroll_new(parent, x, y, w, h) {
 };
 
 /* Read from the faces rather than copied out of them. */
-const LINE_UNIT		= lv.font_line_height(FONT_REG_13);
-const LINE_CAPTION	= lv.font_line_height(FONT_REG_11);
-const LINE_BODY_H	= lv.font_line_height(FONT_REG_15);
-const LINE_ADDR		= lv.font_line_height(FONT_TNUM_12);
-const LINE_ADDR_SM	= lv.font_line_height(FONT_TNUM_10);
-const LINE_GAP		= 1;
+const LINE_UNIT		= lv.font_line_height(fonts.row_title);
+const LINE_CAPTION	= lv.font_line_height(fonts.stacked_caption);
+const LINE_ADDR		= lv.font_line_height(fonts.stacked_value);
+const LINE_GAP		= layout.row.line_gap;
 
-const TIER_LARGE = { label: FONT_REG_15, label_h: LINE_BODY_H,
-		     second: FONT_REG_13, second_h: LINE_UNIT };
-const TIER_SMALL = { label: FONT_REG_13, label_h: LINE_UNIT,
-		     second: FONT_REG_11, second_h: LINE_CAPTION };
+const TIER_LARGE = {
+	label: fonts.root_row_title, label_h: lv.font_line_height(fonts.root_row_title),
+	second: fonts.root_row_detail, second_h: lv.font_line_height(fonts.root_row_detail)
+};
+const TIER_SMALL = {
+	label: fonts.row_title, label_h: LINE_UNIT,
+	second: fonts.row_detail, second_h: lv.font_line_height(fonts.row_detail)
+};
 
-const DOT_R		= 7;
-const ICON_SLOT		= 22;
+const DOT_R		= layout.row.status_size;
+const ICON_SLOT		= layout.row.icon_slot;
 const ICON_H		= 17;
 const CHEVRON		= 24;
 const EYE		= 16;
 
-const SWITCH_W		= 38;
-const SWITCH_H		= 22;
-const KNOB		= 18;
-const KNOB_PAD		= 2;
+const SWITCH_W		= layout.switch.width;
+const SWITCH_H		= layout.switch.height;
+const KNOB_PAD		= min(layout.switch.knob_padding, int(min(SWITCH_W, SWITCH_H) / 2));
+const KNOB		= min(layout.switch.knob_size, min(SWITCH_W, SWITCH_H) - 2 * KNOB_PAD);
 
 /**
  * icon_new - draw a coverage mark in a colour
@@ -461,9 +462,9 @@ export function switch_new(parent, x, y, on, on_change) {
 };
 
 const SIG_BARS	= 4;
-const SIG_W	= 3;
-const SIG_GAP	= 2;
-const SIG_STEP	= 3;
+const SIG_W	= layout.signal.bar_width;
+const SIG_GAP	= layout.signal.gap;
+const SIG_STEP	= layout.signal.height_step;
 const SIG_W_ALL	= SIG_BARS * SIG_W + (SIG_BARS - 1) * SIG_GAP;
 
 /**
@@ -617,7 +618,7 @@ export function row_new(group, y, opts) {
 
 	let entry = { obj: row };
 	let used = row_accessory(row, entry, opts.accessory, opts, h);
-	let right = GROUP_W - ROW_PAD - (used ? used + 5 : 0);
+	let right = GROUP_W - ROW_PAD - (used ? used + layout.row.accessory_gap : 0);
 
 	if (opts.signal != null) {
 		right -= SIG_W_ALL + ROW_GAP;
@@ -627,7 +628,7 @@ export function row_new(group, y, opts) {
 					  opts.signal);
 	}
 
-	let avail = right - left;
+	let avail = max(1, right - left);
 
 	if (opts.secondary != null) {
 		let block = tier.label_h + LINE_GAP + tier.second_h;
@@ -641,21 +642,29 @@ export function row_new(group, y, opts) {
 					       top + tier.label_h + LINE_GAP,
 					       avail, tier.second_h);
 	}
+	else if (opts.value != null) {
+		let font = opts.value_font ?? tier.label;
+		let font_h = lv.font_line_height(font);
+		let title_w = lv.text_width(tier.label, opts.label);
+		let value_w = avail - title_w - ROW_GAP;
+		let stack = lv.text_width(font, '' + opts.value) > value_w;
+		let top = int((h - tier.label_h - (stack ? LINE_GAP + font_h : 0)) / 2);
+
+		entry.label = row_text_new(row, tier.label, C_TXT, opts.label,
+					   left, top, stack ? avail : title_w, tier.label_h);
+		entry.value = text_new(row, font, opts.value_colour ?? C_TXT_DIM, opts.value);
+		entry.value.obj.set({
+			x: stack ? left : right - value_w,
+			y: stack ? top + tier.label_h + LINE_GAP : int((h - font_h) / 2),
+			w: stack ? avail : value_w, h: font_h
+		});
+		entry.value.obj.style({ text_align: stack ? lv.TEXT_ALIGN_LEFT : lv.TEXT_ALIGN_RIGHT });
+		entry.value.obj.long_mode(lv.LABEL_LONG_SCROLL);
+	}
 	else {
 		entry.label = row_text_new(row, tier.label, C_TXT, opts.label,
 					   left, int((h - tier.label_h) / 2),
 					   avail, tier.label_h);
-	}
-
-	if (opts.value != null) {
-		let font = opts.value_font ?? tier.label;
-		let font_h = opts.value_font ? LINE_UNIT : tier.label_h;
-
-		entry.value = text_new(row, font, opts.value_colour ?? C_TXT_DIM,
-				       opts.value);
-		entry.value.obj.set({ x: left, y: int((h - font_h) / 2),
-				      w: right - left });
-		entry.value.obj.style({ text_align: lv.TEXT_ALIGN_RIGHT });
 	}
 
 	if (opts.on_tap) {
@@ -681,6 +690,23 @@ export function rows_height(count, h) {
 	return count * (h ?? ROW_H) + (count - 1) * SEP_H;
 };
 
+function stacked_value(parent, value) {
+	let avail = GROUP_W - 2 * ROW_PAD;
+	let font = fonts.stacked_value;
+
+	for (let line in split(value, '\n')) {
+		if (lv.text_width(font, line) > avail) {
+			font = fonts.stacked_small_value;
+			break;
+		}
+	}
+
+	let label = label_new(parent, font, C_TXT, value);
+
+	label.set({ w: avail });
+	return label;
+}
+
 /**
  * row_stacked_new - a caption above its value, for a value too wide to share
  * @group: the group to build it in
@@ -703,27 +729,12 @@ export function row_stacked_new(group, y, caption, value, h) {
 	row.scrollable(false);
 	row.clickable(false);
 
-	let avail = GROUP_W - 2 * ROW_PAD;
-	let lines = split(value, '\n');
-	let widest = 0;
+	let label = stacked_value(row, value);
+	let top = int((height - LINE_CAPTION - LINE_GAP - label.height()) / 2);
 
-	for (let line in lines) {
-		let w = lv.text_width(FONT_TNUM_12, line);
-
-		if (w > widest)
-			widest = w;
-	}
-
-	let fits = widest <= avail;
-	let font = fits ? FONT_TNUM_12 : FONT_TNUM_10;
-	let step = fits ? LINE_ADDR : LINE_ADDR_SM;
-	let top = int((height - (LINE_CAPTION + LINE_GAP +
-				 length(lines) * step)) / 2);
-
-	label_new(row, FONT_REG_11, C_TXT_DIM, caption)
+	label_new(row, fonts.stacked_caption, C_TXT_DIM, caption)
 		.set({ x: ROW_PAD, y: top });
-	label_new(row, font, C_TXT, value)
-		.set({ x: ROW_PAD, y: top + LINE_CAPTION + LINE_GAP });
+	label.set({ x: ROW_PAD, y: top + LINE_CAPTION + LINE_GAP });
 
 	return row;
 };
@@ -732,11 +743,21 @@ export function row_stacked_new(group, y, caption, value, h) {
  * row_stacked_height - the height a stacked row needs
  * @value: the value it will carry
  * @h: the row height, or null for the sub page default
+ * @parent: optional container for measuring wrapped lines
  *
- * Return: the height, at the larger of the two address steps.
+ * Return: the height including all lines of a wrapped address.
  */
-export function row_stacked_height(value, h) {
-	return (h ?? ROW_H) + (length(split(value, '\n')) - 1) * LINE_ADDR;
+export function row_stacked_height(value, h, parent) {
+	let height = (h ?? ROW_H) + (length(split(value, '\n')) - 1) * LINE_ADDR;
+
+	if (parent) {
+		let label = stacked_value(parent, value);
+
+		height = max(height, (h ?? ROW_H) - LINE_ADDR + label.height());
+		label.delete();
+	}
+
+	return height;
 };
 
 const SCRIM_OPA		= 196;	/* 77 per cent */
