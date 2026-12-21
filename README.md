@@ -61,7 +61,9 @@ put gauge captions below their rings.
 
 Use `layout` in the selected profile for individual overrides, for example
 `"layout": { "dots": { "gap": 8 }, "gauge": { "size": 64 } }`.
-Restart the application after changing the configuration.
+Restart the application after changing the configuration. Run
+`sh test/board.sh` with host ucode to check defaults, overrides and the
+screen fallback.
 
 Layout values are integer pixels. The sections and supported keys are:
 
