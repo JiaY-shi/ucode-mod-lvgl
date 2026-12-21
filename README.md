@@ -1,4 +1,4 @@
-# ucode-mode-lvgl
+# ucode-mod-lvgl
 
 An LVGL binding for [ucode](https://github.com/jow-/ucode), so a user interface
 for a small DRM display can be written in ucode rather than in C. It builds one
@@ -24,6 +24,73 @@ default search path, as `lvgl.<name>`:
 
 `assets/fonts/` and `assets/icons/` install to `/usr/share/lvgl/`. Application
 specific artwork stays with the application.
+
+### Board layout
+
+`lvgl.board` reads `/etc/board-panel.json` at module load time. On OpenWrt
+it looks up the exact ID from `/tmp/sysinfo/board_name` in `boards`. Boards
+that share a panel can use the same entry in `profiles`.
+
+```json
+{
+  "boards": { "example,router": "small" },
+  "profiles": {
+    "small": {
+      "display": { "width": 172, "height": 320, "orientation": "portrait" }
+    }
+  }
+}
+```
+
+For a single display, a top-level `panel` object takes precedence over
+profile selection. It accepts the same `display` and `layout` fields.
+The module exports the selected object as `profile`, or an empty object
+when no profile matches. Applications can read their own fields from
+`profile` without looking up the board again.
+
+The dimensions should match the active display. If either is missing or
+invalid, the library uses both dimensions from the active LVGL screen.
+Open DRM before importing the theme to enable this fallback. Without a
+display or a complete board configuration, the canvas defaults to 320×240.
+
+The optional `orientation` selects layout defaults and otherwise follows
+the aspect ratio. Both `landscape` and `portrait` describe the logical
+layout. The display backend and the input driver handle physical rotation.
+Narrow panels get a smaller header and tighter spacing. Portrait layouts
+put gauge captions below their rings.
+
+Use `layout` in the selected profile for individual overrides, for example
+`"layout": { "dots": { "gap": 8 }, "gauge": { "size": 64 } }`.
+Restart the application after changing the configuration.
+
+Layout values are integer pixels. The sections and supported keys are:
+
+| Section | Keys |
+| --- | --- |
+| `card` | `padding`, `radius`, `separator`, `bottom`, `rule_inset` |
+| `group` | `inset`, `radius` |
+| `header` | `top`, `left`, `bottom`, `subpage_left`, `right_inset`, `subpage_right_inset`, `count_width`, `count_gap`, `count_bottom` |
+| `lock` | `right`, `top`, `hit_size` |
+| `back` | `size`, `left`, `top`, `icon_x` |
+| `dots` | `size`, `gap` (centre to centre), `bottom` |
+| `row` | `height`, `root_height`, `padding`, `gap`, `line_gap`, `status_size`, `icon_slot`, `accessory_gap` |
+| `keylist` | `row_height`, `title_top`, `line_gap` |
+| `dialog` | `inset`, `radius`, `padding`, `bottom`, `gap`, `button_padding` |
+| `switch` | `width`, `height`, `knob_size`, `knob_padding` |
+| `signal` | `bar_width`, `gap`, `height_step` |
+| `chart` | `gap`, `radius`, `min_bar_height` |
+| `gauge` | `size`, `stroke`, `gap`, `edge`, `direction` (`row` or `column`) |
+| `qr` | `size`, `padding`, `radius`, `caption_gap` |
+| `typography` | `tracking` |
+
+`layout.fonts` maps text roles to binary font filenames in
+`/usr/share/lvgl/fonts/`, with the `.bin` suffix omitted. The roles are
+`header`, `header_count`, `empty`, `row_title`, `row_detail`,
+`root_row_title`, `root_row_detail`, `stacked_caption`, `stacked_value`,
+`stacked_small_value`, `keylist_title`, `keylist_two_line_title`,
+`keylist_detail`, `dialog_title`, `dialog_body`, `dialog_button`,
+`gauge_caption` and `gauge_reading`. The theme measures the configured fonts
+when computing header, row and dialog geometry.
 
 ## What it gives ucode
 

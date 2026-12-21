@@ -21,9 +21,6 @@
 
 import * as lv from 'lv';
 
-const W = 320;
-const H = 240;
-
 const BG = 0x101010;
 const COLOURS = [ 0xe53935, 0x1e88e5, 0x43a047, 0xfb8c00, 0x8e24aa, 0x00acc1 ];
 
@@ -86,8 +83,13 @@ function box_new(parent, colour, w, h) {
 if (!lv.init())
 	die('cannot initialise LVGL');
 
+check('no screen before DRM', lv.screen() == null, true);
+
 if (!lv.display_drm(getenv('PANEL_DRM_DEVICE') ?? '/dev/dri/card0', -1))
 	die('cannot open the DRM display');
+
+const W = lv.screen().width();
+const H = lv.screen().height();
 
 printf('\n== encodings ==\n');
 
@@ -99,12 +101,12 @@ check('GRID_CONTENT', lv.GRID_CONTENT, 536870810);
 
 printf('\n== font metrics ==\n');
 
-let face = lv.font_load('/usr/share/glinet-panel-ui/fonts/inter_regular_15.bin');
+let face = lv.font_load('/usr/share/lvgl/fonts/inter_regular_15.bin');
 
 check('inter_regular_15 loaded', face != null, true);
 check('inter_regular_15 line height', lv.font_line_height(face), 19);
 
-let thin = lv.font_load('/usr/share/glinet-panel-ui/fonts/inter_thin_112.bin');
+let thin = lv.font_load('/usr/share/lvgl/fonts/inter_thin_112.bin');
 
 /* A digit only face has no ascenders, so its line height is nowhere near 1.2
    times the pixel size. */

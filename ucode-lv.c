@@ -789,6 +789,9 @@ uc_lv_screen(uc_vm_t *vm, size_t nargs)
 		return NULL;
 	}
 
+	if (!display)
+		return NULL;
+
 	return uclv_widget_wrap(vm, lv_screen_active());
 }
 
